@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 热点雷达</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+
+  /* ===== 深色模式（默认） ===== */
+  :root{
+    --bg:#0a0e1a;--bg2:#0f1528;--card:#131929;--border:#1e2a45;
+    --accent:#6c5ce7;--accent2:#00cec9;--accent3:#fd79a8;
+    --text:#e0e0e0;--text2:#8892a8;--text3:#5a6480;
+    --header-bg:linear-gradient(135deg,#0c1024 0%,#1a1040 100%);
+    --tab-bg:#131929;
+    --heat-track:#1a2040;
+    --tag-gh-bg:#2d333b;--tag-gh-text:#58a6ff;
+    --tag-news-bg:#2d1f3d;--tag-news-text:#b388ff;
+    --tag-prod-bg:#1f3d2d;--tag-prod-text:#69f0ae;
+    --tag-cn-bg:#3d1f2d;--tag-cn-text:#ff80ab;
+    --shadow:0 1px 3px rgba(0,0,0,0.3);
+    --card-hover-shadow:0 2px 12px rgba(108,92,231,0.15);
+  }
+
+  /* ===== 浅色模式 ===== */
+  :root.light{
+    --bg:#f0f2f5;--bg2:#e8eaed;--card:#ffffff;--border:#d8dde6;
+    --accent:#6c5ce7;--accent2:#0984e3;--accent3:#e17055;
+    --text:#2d3436;--text2:#636e72;--text3:#b2bec3;
+    --header-bg:linear-gradient(135deg,#6c5ce7 0%,#a29bfe 100%);
+    --tab-bg:#ffffff;
+    --heat-track:#dfe6e9;
+    --tag-gh-bg:#dfe6e9;--tag-gh-text:#2d3436;
+    --tag-news-bg:#e8daef;--tag-news-text:#6c3483;
+    --tag-prod-bg:#d5f5e3;--tag-prod-text:#1e8449;
+    --tag-cn-bg:#fadbd8;--tag-cn-text:#c0392b;
+    --shadow:0 1px 3px rgba(0,0,0,0.08);
+    --card-hover-shadow:0 4px 16px rgba(108,92,231,0.12);
+  }
+
+  body{font-family:"Microsoft YaHei","PingFang SC",sans-serif;background:var(--bg);color:var(--text);min-height:100vh;transition:background .3s,color .3s}
+  a{color:var(--accent2);text-decoration:none}
+  a:hover{text-decoration:underline}
+
+  /* 顶栏 */
+  .header{
+    background:var(--header-bg);border-bottom:1px solid var(--border);
+    padding:16px 32px;display:flex;justify-content:space-between;align-items:center;
+    position:sticky;top:0;z-index:100;flex-wrap:wrap;gap:10px;
+  }
+  .header h1{font-size:22px;display:flex;align-items:center;gap:10px;color:#fff}
+  .header h1 .icon{font-size:28px}
+  .header h1 .subtitle{font-size:13px;opacity:.8;font-weight:normal}
+  .header-right{display:flex;align-items:center;gap:12px}
+  .ctrl-btn{
+    background:rgba(255,255,255,0.2);color:#fff;border:none;border-radius:8px;
+    padding:7px 14px;cursor:pointer;font-size:13px;font-weight:bold;
+    transition:all .2s;display:flex;align-items:center;gap:5px;
+  }
+  .ctrl-btn:hover{background:rgba(255,255,255,0.35);transform:translateY(-1px)}
+  .ctrl-btn.active{background:rgba(255,255,255,0.4)}
+  .last-update{font-size:12px;color:rgba(255,255,255,0.6)}
+  .refresh-btn{
+    background:rgba(255,255,255,0.2);color:#fff;border:none;border-radius:8px;
+    padding:7px 16px;cursor:pointer;font-size:13px;font-weight:bold;
+    transition:all .2s;display:flex;align-items:center;gap:5px;
+  }
+  .refresh-btn:hover{background:rgba(255,255,255,0.35)}
+  .refresh-btn.loading{opacity:.6;pointer-events:none}
+
+  /* 标签栏 */
+  .tabs{
+    display:flex;gap:0;background:var(--tab-bg);border-bottom:1px solid var(--border);
+    padding:0 32px;overflow-x:auto;transition:background .3s;
+  }
+  .tab{
+    padding:14px 24px;cursor:pointer;font-size:15px;color:var(--text2);
+    border-bottom:3px solid transparent;transition:all .2s;white-space:nowrap;
+  }
+  .tab:hover{color:var(--text)}
+  .tab.active{color:var(--accent2);border-bottom-color:var(--accent2);font-weight:bold}
+  .tab .tab-icon{margin-right:6px}
+
+  /* 主体 */
+  .main{max-width:1200px;margin:0 auto;padding:24px 32px}
+  .section{display:none}
+  .section.active{display:block}
+
+  /* 热度条 */
+  .heat-bar-wrap{
+    width:80px;height:6px;background:var(--heat-track);border-radius:3px;
+    overflow:hidden;flex-shrink:0;
+  }
+  .heat-bar{height:100%;border-radius:3px;transition:width .5s}
+
+  /* 卡片列表 */
+  .card-list{display:flex;flex-direction:column;gap:12px}
+  .card{
+    background:var(--card);border:1px solid var(--border);border-radius:12px;
+    padding:18px 22px;display:flex;align-items:flex-start;gap:16px;
+    transition:all .25s;cursor:default;box-shadow:var(--shadow);
+  }
+  .card:hover{border-color:var(--accent);transform:translateX(4px);box-shadow:var(--card-hover-shadow)}
+  .card-rank{
+    font-size:24px;font-weight:900;color:var(--text3);min-width:36px;
+    text-align:center;line-height:1.2;padding-top:2px;
+  }
+  .card-rank.top3{color:var(--accent3)}
+  .card-body{flex:1;min-width:0}
+  .card-title{font-size:16px;font-weight:bold;margin-bottom:6px;line-height:1.5;display:flex;align-items:center;gap:8px}
+  .card-title a{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .card-desc{font-size:13px;color:var(--text2);line-height:1.6;margin-bottom:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .card-meta{display:flex;align-items:center;gap:16px;font-size:12px;color:var(--text3);flex-wrap:wrap}
+  .card-meta .tag{
+    display:inline-block;padding:2px 10px;border-radius:10px;font-size:11px;font-weight:bold;
+  }
+  .tag-github{background:var(--tag-gh-bg);color:var(--tag-gh-text)}
+  .tag-news{background:var(--tag-news-bg);color:var(--tag-news-text)}
+  .tag-product{background:var(--tag-prod-bg);color:var(--tag-prod-text)}
+  .tag-cn{background:var(--tag-cn-bg);color:var(--tag-cn-text)}
+  .card-heat{display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:90px;flex-shrink:0}
+  .heat-num{font-size:13px;font-weight:bold;color:var(--accent2)}
+  .heat-label{font-size:11px;color:var(--text3)}
+
+  /* 空状态 */
+  .empty{text-align:center;padding:60px 20px;color:var(--text3)}
+  .empty .emoji{font-size:48px;margin-bottom:12px}
+
+  /* 统计 */
+  .stats-bar{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+    gap:12px;margin-bottom:24px;
+  }
+  .stat-card{
+    background:var(--card);border:1px solid var(--border);border-radius:10px;
+    padding:16px 20px;text-align:center;box-shadow:var(--shadow);
+    transition:background .3s,border-color .3s;
+  }
+  .stat-card .num{font-size:28px;font-weight:900}
+  .stat-card .label{font-size:12px;color:var(--text3);margin-top:4px;transition:color .3s}
+  .stat-card:nth-child(1) .num{color:#6c5ce7}
+  .stat-card:nth-child(2) .num{color:#00cec9}
+  .stat-card:nth-child(3) .num{color:#fd79a8}
+  .stat-card:nth-child(4) .num{color:#fdcb6e}
+
+  /* 响应式 */
+  @media(max-width:700px){
+    .header{padding:14px 16px}
+    .header h1{font-size:18px}
+    .tabs{padding:0 8px}
+    .tab{padding:12px 14px;font-size:13px}
+    .main{padding:16px 12px}
+    .card{padding:14px 14px;gap:10px}
+    .card-heat{min-width:70px}
+    .stats-bar{grid-template-columns:repeat(2,1fr)}
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>
+    <span class="icon">📡</span>
+    <span id="pageTitle">AI 热点雷达</span>
+    <span class="subtitle" id="pageSubtitle">实时追踪全球AI动态</span>
+  </h1>
+  <div class="header-right">
+    <div class="last-update" id="lastUpdate" data-zh="加载中..." data-en="Loading...">加载中...</div>
+    <button class="ctrl-btn" id="langBtn" onclick="toggleLang()" title="中英文切换">
+      <span>🌐</span> <span id="langLabel">EN</span>
+    </button>
+    <button class="ctrl-btn" id="themeBtn" onclick="toggleTheme()" title="深色/浅色切换">
+      <span id="themeIcon">☀️</span>
+    </button>
+    <button class="refresh-btn" id="refreshBtn" onclick="refreshAll()">
+      <span>🔄</span> <span id="refreshLabel" data-zh="刷新数据" data-en="Refresh">刷新数据</span>
+    </button>
+  </div>
+</div>
+
+<div class="tabs" id="tabsBar">
+  <div class="tab active" data-key="all" onclick="switchTab('all')"><span class="tab-icon">🔥</span><span class="tab-text" data-zh="全部热点" data-en="All Trends">全部热点</span></div>
+  <div class="tab" data-key="github" onclick="switchTab('github')"><span class="tab-icon">💻</span><span class="tab-text" data-zh="GitHub 热门" data-en="GitHub Trending">GitHub 热门</span></div>
+  <div class="tab" data-key="cn" onclick="switchTab('cn')"><span class="tab-icon">🇨🇳</span><span class="tab-text" data-zh="国内资讯" data-en="China News">国内资讯</span></div>
+  <div class="tab" data-key="en" onclick="switchTab('en')"><span class="tab-icon">🌐</span><span class="tab-text" data-zh="海外资讯" data-en="Global News">海外资讯</span></div>
+  <div class="tab" data-key="product" onclick="switchTab('product')"><span class="tab-icon">🚀</span><span class="tab-text" data-zh="新产品" data-en="New Products">新产品</span></div>
+</div>
+
+<div class="main">
+  <div class="stats-bar" id="statsBar">
+    <div class="stat-card"><div class="num" id="statTotal">-</div><div class="label" data-zh="总条目" data-en="Total Items">总条目</div></div>
+    <div class="stat-card"><div class="num" id="statGithub">-</div><div class="label" data-zh="GitHub 项目" data-en="GitHub Projects">GitHub 项目</div></div>
+    <div class="stat-card"><div class="num" id="statNews">-</div><div class="label" data-zh="新闻资讯" data-en="News Articles">新闻资讯</div></div>
+    <div class="stat-card"><div class="num" id="statProduct">-</div><div class="label" data-zh="新产品" data-en="New Products">新产品</div></div>
+  </div>
+
+  <div class="section active" id="sec-all"><div class="card-list" id="list-all"></div></div>
+  <div class="section" id="sec-github"><div class="card-list" id="list-github"></div></div>
+  <div class="section" id="sec-cn"><div class="card-list" id="list-cn"></div></div>
+  <div class="section" id="sec-en"><div class="card-list" id="list-en"></div></div>
+  <div class="section" id="sec-product"><div class="card-list" id="list-product"></div></div>
+</div>
+
+<script>
+// ===== 多语言 =====
+var LANG = {
+  zh: {
+    pageTitle: 'AI 热点雷达',
+    pageSubtitle: '实时追踪全球AI动态',
+    refreshLabel: '刷新数据',
+    loading: '加载中...',
+    refreshLoading: '加载中...',
+    langBtn: 'EN',
+    updatedAt: '更新于 ',
+    noData: '暂无数据，点击刷新试试',
+    statLabels: ['总条目','GitHub 项目','新闻资讯','新产品'],
+    tabNames: ['全部热点','GitHub 热门','国内资讯','海外资讯','新产品'],
+    timeAgo: function(m,h,d){ return m<60?m+'分钟前':h<24?h+'小时前':d<30?d+'天前':''; },
+    heatLabels: { news: '📰 资讯', product: '🚀 新产品' },
+    sourceLabels: { github: 'GitHub', kr36: '36氪', techcrunch: 'TechCrunch', venturebeat: 'VentureBeat', ainews: 'AI News', producthunt: 'Product Hunt' },
+    emptyTitle: '📭',
+    emptyText: '暂无数据，点击刷新试试',
+  },
+  en: {
+    pageTitle: 'AI Trend Radar',
+    pageSubtitle: 'Track global AI trends in real-time',
+    refreshLabel: 'Refresh',
+    loading: 'Loading...',
+    refreshLoading: 'Loading...',
+    langBtn: '中文',
+    updatedAt: 'Updated at ',
+    noData: 'No data yet. Click Refresh.',
+    statLabels: ['Total Items','GitHub Projects','News Articles','New Products'],
+    tabNames: ['All Trends','GitHub Trending','China News','Global News','New Products'],
+    timeAgo: function(m,h,d){ return m<60?m+'m ago':h<24?h+'h ago':d<30?d+'d ago':''; },
+    heatLabels: { news: '📰 News', product: '🚀 Product' },
+    sourceLabels: { github: 'GitHub', kr36: '36Kr', techcrunch: 'TechCrunch', venturebeat: 'VentureBeat', ainews: 'AI News', producthunt: 'Product Hunt' },
+    emptyTitle: '📭',
+    emptyText: 'No data yet. Click Refresh.',
+  }
+};
+
+var currentLang = localStorage.getItem('ai_radar_lang') || 'zh';
+var isDark = localStorage.getItem('ai_radar_theme') !== 'light';
+var allItems = [];
+var currentTab = 'all';
+
+function T() { return LANG[currentLang]; }
+
+// ===== 主题切换 =====
+function applyTheme() {
+  if (isDark) {
+    document.documentElement.classList.remove('light');
+    document.getElementById('themeIcon').textContent = '☀️';
+  } else {
+    document.documentElement.classList.add('light');
+    document.getElementById('themeIcon').textContent = '🌙';
+  }
+  localStorage.setItem('ai_radar_theme', isDark ? 'dark' : 'light');
+}
+
+function toggleTheme() {
+  isDark = !isDark;
+  applyTheme();
+}
+
+// ===== 语言切换 =====
+function applyLang() {
+  var t = T();
+  document.getElementById('pageTitle').textContent = t.pageTitle;
+  document.getElementById('pageSubtitle').textContent = t.pageSubtitle;
+  document.getElementById('langLabel').textContent = t.langBtn;
+  document.getElementById('refreshLabel').textContent = t.refreshLabel;
+  document.title = t.pageTitle;
+
+  // 统计标签
+  var labels = document.querySelectorAll('.stat-card .label');
+  t.statLabels.forEach(function(txt, i){ if(labels[i]) labels[i].textContent = txt; });
+
+  // Tab文字
+  var tabTexts = document.querySelectorAll('.tab-text');
+  t.tabNames.forEach(function(txt, i){ if(tabTexts[i]) tabTexts[i].textContent = txt; });
+
+  // 刷新按钮loading状态文字
+  var btn = document.getElementById('refreshBtn');
+  if (btn.classList.contains('loading')) {
+    btn.innerHTML = '<span>⏳</span> ' + t.refreshLoading;
+  }
+
+  // 重新渲染数据（因为卡片里也有多语言内容）
+  renderAll();
+
+  localStorage.setItem('ai_radar_lang', currentLang);
+}
+
+function toggleLang() {
+  currentLang = currentLang === 'zh' ? 'en' : 'zh';
+  applyLang();
+}
+
+// ===== 工具函数 =====
+function stripHtml(html) {
+  var div = document.createElement('div');
+  div.innerHTML = html;
+  return div.textContent || div.innerText || '';
+}
+
+function timeAgo(dateStr) {
+  if (!dateStr) return '';
+  var d = new Date(dateStr);
+  var now = Date.now();
+  var diff = now - d.getTime();
+  if (diff < 0) diff = 0;
+  var mins = Math.floor(diff / 60000);
+  var hours = Math.floor(mins / 60);
+  var days = Math.floor(hours / 24);
+  var result = T().timeAgo(mins, hours, days);
+  return result || dateStr.slice(0, 10);
+}
+
+function getHeatColor(ratio) {
+  if (ratio > 0.7) return '#e74c3c';
+  if (ratio > 0.4) return '#f39c12';
+  return '#00cec9';
+}
+
+function getTagClass(source) {
+  if (source === 'github') return 'tag-github';
+  if (source === 'cn') return 'tag-cn';
+  if (source === 'en') return 'tag-news';
+  if (source === 'product') return 'tag-product';
+  return 'tag-news';
+}
+
+// ===== 数据源配置 =====
+var SOURCES = {
+  github: {
+    fetch: function() {
+      var since = new Date(Date.now() - 7*24*3600*1000).toISOString().split('T')[0];
+      return fetch('https://api.github.com/search/repositories?q=created:>' + since + '+topic:ai&sort=stars&order=desc&per_page=15')
+        .then(function(r){ return r.json(); })
+        .then(function(d){
+          return (d.items||[]).map(function(item){
+            return {
+              title: item.full_name + ' ⭐' + item.stargazers_count,
+              desc: item.description || '',
+              link: item.html_url,
+              heat: Math.min(item.stargazers_count, 500),
+              maxHeat: 500,
+              heatLabel: '⭐ ' + item.stargazers_count,
+              date: item.created_at,
+              source: 'github',
+              sourceKey: 'github'
+            };
+          });
+        });
+    }
+  },
+  githubLLM: {
+    fetch: function() {
+      var since = new Date(Date.now() - 7*24*3600*1000).toISOString().split('T')[0];
+      return fetch('https://api.github.com/search/repositories?q=created:>' + since + '+topic:llm+topic:openai&sort=stars&order=desc&per_page=10')
+        .then(function(r){ return r.json(); })
+        .then(function(d){
+          return (d.items||[]).map(function(item){
+            return {
+              title: item.full_name + ' ⭐' + item.stargazers_count,
+              desc: item.description || '',
+              link: item.html_url,
+              heat: Math.min(item.stargazers_count, 500),
+              maxHeat: 500,
+              heatLabel: '⭐ ' + item.stargazers_count,
+              date: item.created_at,
+              source: 'github',
+              sourceKey: 'github'
+            };
+          });
+        });
+    }
+  },
+  kr36: {
+    fetch: function() {
+      return fetch('https://api.rss2json.com/v1/api.json?rss_url=https://36kr.com/feed')
+        .then(function(r){ return r.json(); })
+        .then(function(d){
+          return (d.items||[]).filter(function(item){
+            var t = (item.title||'').toLowerCase();
+            return t.indexOf('ai')>=0 || t.indexOf('人工智能')>=0 || t.indexOf('大模型')>=0 ||
+                   t.indexOf('gpt')>=0 || t.indexOf('llm')>=0 || t.indexOf('智能')>=0 ||
+                   t.indexOf('deepseek')>=0 || t.indexOf('claude')>=0 || t.indexOf('gemini')>=0 ||
+                   t.indexOf('机器人')>=0 || t.indexOf('算力')>=0 || t.indexOf('模型')>=0 ||
+                   t.indexOf('chatgpt')>=0 || t.indexOf('openai')>=0 || t.indexOf('字节')>=0 ||
+                   t.indexOf('豆包')>=0 || t.indexOf('kimi')>=0 || t.indexOf('百度')>=0;
+          }).slice(0, 10).map(function(item){
+            return {
+              title: item.title,
+              desc: stripHtml(item.description||'').slice(0,120),
+              link: item.link,
+              heat: 60, maxHeat: 100,
+              heatLabelKey: 'news',
+              date: item.pubDate,
+              source: 'cn',
+              sourceKey: 'kr36'
+            };
+          });
+        });
+    }
+  },
+  techcrunch: {
+    fetch: function() {
+      return fetch('https://api.rss2json.com/v1/api.json?rss_url=https://techcrunch.com/category/artificial-intelligence/feed/')
+        .then(function(r){ return r.json(); })
+        .then(function(d){
+          return (d.items||[]).slice(0, 10).map(function(item){
+            return {
+              title: item.title,
+              desc: stripHtml(item.description||'').slice(0,120),
+              link: item.link,
+              heat: 70, maxHeat: 100,
+              heatLabelKey: 'news',
+              date: item.pubDate,
+              source: 'en',
+              sourceKey: 'techcrunch'
+            };
+          });
+        });
+    }
+  },
+  venturebeat: {
+    fetch: function() {
+      return fetch('https://api.rss2json.com/v1/api.json?rss_url=https://venturebeat.com/category/ai/feed/')
+        .then(function(r){ return r.json(); })
+        .then(function(d){
+          return (d.items||[]).slice(0, 8).map(function(item){
+            return {
+              title: item.title,
+              desc: stripHtml(item.description||'').slice(0,120),
+              link: item.link,
+              heat: 55, maxHeat: 100,
+              heatLabelKey: 'news',
+              date: item.pubDate,
+              source: 'en',
+              sourceKey: 'venturebeat'
+            };
+          });
+        });
+    }
+  },
+  ainews: {
+    fetch: function() {
+      return fetch('https://api.rss2json.com/v1/api.json?rss_url=https://www.artificialintelligence-news.com/feed/')
+        .then(function(r){ return r.json(); })
+        .then(function(d){
+          return (d.items||[]).filter(function(item){
+            var cat = (item.categories||[]).join(',');
+            return cat.indexOf('Sponsored') < 0;
+          }).slice(0, 8).map(function(item){
+            return {
+              title: item.title,
+              desc: stripHtml(item.description||'').slice(0,120),
+              link: item.link,
+              heat: 50, maxHeat: 100,
+              heatLabelKey: 'news',
+              date: item.pubDate,
+              source: 'en',
+              sourceKey: 'ainews'
+            };
+          });
+        });
+    }
+  },
+  producthunt: {
+    fetch: function() {
+      return fetch('https://api.rss2json.com/v1/api.json?rss_url=https://www.producthunt.com/feed')
+        .then(function(r){ return r.json(); })
+        .then(function(d){
+          return (d.items||[]).slice(0, 10).map(function(item){
+            return {
+              title: item.title,
+              desc: stripHtml(item.description||'').slice(0,120) || '',
+              link: item.link,
+              heat: 45, maxHeat: 100,
+              heatLabelKey: 'product',
+              date: item.pubDate,
+              source: 'product',
+              sourceKey: 'producthunt'
+            };
+          });
+        });
+    }
+  }
+};
+
+// ===== 渲染 =====
+function getItemLabel(item) {
+  var t = T();
+  if (item.sourceKey && t.sourceLabels[item.sourceKey]) return t.sourceLabels[item.sourceKey];
+  return item.sourceKey || '';
+}
+
+function getItemHeatLabel(item) {
+  if (item.heatLabel) return item.heatLabel;
+  var t = T();
+  if (item.heatLabelKey) return t.heatLabels[item.heatLabelKey] || '';
+  return '';
+}
+
+function renderCard(item, rank) {
+  var heatRatio = item.heat / item.maxHeat;
+  var heatColor = getHeatColor(heatRatio);
+  var tagClass = getTagClass(item.source);
+  var srcLabel = getItemLabel(item);
+  var heatLabel = getItemHeatLabel(item);
+  return '<div class="card">' +
+    '<div class="card-rank ' + (rank <= 3 ? 'top3' : '') + '">' + rank + '</div>' +
+    '<div class="card-body">' +
+      '<div class="card-title"><a href="' + item.link + '" target="_blank" rel="noopener">' + item.title + '</a></div>' +
+      '<div class="card-desc">' + item.desc + '</div>' +
+      '<div class="card-meta">' +
+        '<span class="tag ' + tagClass + '">' + srcLabel + '</span>' +
+        '<span>🕐 ' + timeAgo(item.date) + '</span>' +
+      '</div>' +
+    '</div>' +
+    '<div class="card-heat">' +
+      '<div class="heat-num">' + heatLabel + '</div>' +
+      '<div class="heat-bar-wrap"><div class="heat-bar" style="width:' + (heatRatio*100) + '%;background:' + heatColor + '"></div></div>' +
+    '</div>' +
+  '</div>';
+}
+
+function renderList(containerId, items) {
+  var el = document.getElementById(containerId);
+  var t = T();
+  if (items.length === 0) {
+    el.innerHTML = '<div class="empty"><div class="emoji">' + t.emptyTitle + '</div><p>' + t.emptyText + '</p></div>';
+    return;
+  }
+  el.innerHTML = items.map(function(item, i){ return renderCard(item, i+1); }).join('');
+}
+
+function updateStats() {
+  var gh = allItems.filter(function(x){return x.source==='github'}).length;
+  var news = allItems.filter(function(x){return x.source==='cn'||x.source==='en'}).length;
+  var prod = allItems.filter(function(x){return x.source==='product'}).length;
+  document.getElementById('statTotal').textContent = allItems.length;
+  document.getElementById('statGithub').textContent = gh;
+  document.getElementById('statNews').textContent = news;
+  document.getElementById('statProduct').textContent = prod;
+}
+
+function renderAll() {
+  var sorted = allItems.slice().sort(function(a,b){ return b.heat - a.heat; });
+  renderList('list-all', sorted);
+  renderList('list-github', sorted.filter(function(x){return x.source==='github'}));
+  renderList('list-cn', sorted.filter(function(x){return x.source==='cn'}));
+  renderList('list-en', sorted.filter(function(x){return x.source==='en'}));
+  renderList('list-product', sorted.filter(function(x){return x.source==='product'}));
+  updateStats();
+}
+
+// ===== 数据获取 =====
+function fetchAllSources() {
+  var btn = document.getElementById('refreshBtn');
+  var t = T();
+  btn.classList.add('loading');
+  btn.innerHTML = '<span>⏳</span> ' + t.refreshLoading;
+
+  var promises = [];
+  var keys = Object.keys(SOURCES);
+  keys.forEach(function(key){
+    var p = SOURCES[key].fetch().catch(function(e){
+      console.warn('Source failed:', key, e);
+      return [];
+    });
+    promises.push(p);
+  });
+
+  Promise.all(promises).then(function(results){
+    allItems = [];
+    results.forEach(function(items){
+      allItems = allItems.concat(items);
+    });
+    allItems.sort(function(a,b){ return b.heat - a.heat; });
+    renderAll();
+
+    var now = new Date();
+    var timeStr = now.getHours() + ':' + String(now.getMinutes()).padStart(2,'0') + ':' + String(now.getSeconds()).padStart(2,'0');
+    document.getElementById('lastUpdate').textContent = t.updatedAt + timeStr;
+
+    btn.classList.remove('loading');
+    btn.innerHTML = '<span>🔄</span> ' + t.refreshLabel;
+  });
+}
+
+// ===== 切换标签 =====
+function switchTab(tab) {
+  currentTab = tab;
+  var tabs = document.querySelectorAll('.tab');
+  tabs.forEach(function(t){ t.classList.remove('active'); });
+  var tabLabels = ['all','github','cn','en','product'];
+  var idx = tabLabels.indexOf(tab);
+  if (idx >= 0 && tabs[idx]) tabs[idx].classList.add('active');
+
+  var sections = document.querySelectorAll('.section');
+  sections.forEach(function(s){ s.classList.remove('active'); });
+  var sec = document.getElementById('sec-' + tab);
+  if (sec) sec.classList.add('active');
+}
+
+function refreshAll() {
+  fetchAllSources();
+}
+
+// ===== 初始化 =====
+applyTheme();
+applyLang();
+fetchAllSources();
+
+// 自动刷新10分钟
+setInterval(fetchAllSources, 10 * 60 * 1000);
+</script>
+</body>
+</html>
